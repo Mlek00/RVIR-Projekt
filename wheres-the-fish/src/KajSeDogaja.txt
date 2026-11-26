@@ -59,4 +59,4 @@ wheres-the-fish/
 
 
 
-!!!!!  v ui mas template k je klican povsod ker tsx rabjo exportat shit  !!!!!
+!!!!!  v ui mas template k je klican povsod ker tsx rabjo exportat shit, "npx expo start"  starta!!!!!
