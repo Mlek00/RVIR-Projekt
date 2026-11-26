@@ -1,0 +1,62 @@
+wheres-the-fish/
+├── app/                              ← screens (each file = one screen)
+│   ├── _layout.tsx                   ← root: providers + redirect to login if logged out
+│   ├── (auth)/
+│   │   ├── _layout.tsx
+│   │   ├── login.tsx
+│   │   └── register.tsx
+│   ├── (tabs)/
+│   │   ├── _layout.tsx               ← bottom bar: Domov · Zemljevid · Moji ribolovi · Profil
+│   │   ├── index.tsx                 ← My spots, 2 per row
+│   │   ├── map.tsx
+│   │   ├── my-outings.tsx
+│   │   └── profile.tsx
+│   ├── spot/
+│   │   ├── [id].tsx                  ← spot detail
+│   │   ├── new.tsx                   ← create spot (name, description, cover photo)
+│   │   └── [id]/edit.tsx
+│   ├── outing/
+│   │   ├── new.tsx                   ← new outing form (modal)
+│   │   └── [id]/edit.tsx
+│   └── location-picker.tsx           ← pick a point on the map (modal)
+│
+├── components/
+│   ├── ui/                           ← Button, Chip, SearchBar, StatTile, Stepper,
+│   │                                   StarRating, RatingBadge, ConfirmDialog,
+│   │                                   PopoverMenu, EmptyState, SegmentedToggle
+│   ├── spots/                        ← SpotCard, FilterBar, PhotoCarousel, SpotStatsGrid
+│   ├── outings/                      ← OutingRow (swipeable), SeasonSummary,
+│   │                                   OutingForm/ (3 sections, shared by new + edit)
+│   └── map/                          ← RatingMarker, MapLegend, SelectedSpotSheet
+│
+├── services/                         ← everything that talks to Firebase
+│   ├── firebase.ts                   ← init app, auth, firestore, storage
+│   ├── auth.ts                       ← login, register, logout, reset password
+│   ├── spots.ts                      ← get/create/update/delete spots
+│   ├── outings.ts                    ← get/create/update/delete outings
+│   └── storage.ts                    ← upload/delete photos
+│
+├── hooks/                            ← useAuth, useSpots, useSpot, useOutings, useLocation
+├── lib/
+│   ├── season.ts                     ← date → spring/summer/autumn/winter
+│   ├── rating.ts                     ← the formula above
+│   ├── geo.ts                        ← distance, nearby spot (200 m), geohash
+│   └── format.ts                     ← "3 h 10 min", "24,5 m", Slovenian dates
+├── theme/                            ← colors (light + dark), typography, spacing, ThemeProvider
+├── types/                            ← User, Spot, Outing, SpotStats
+├── assets/                           ← fonts, icons, app icon, splash
+│
+├── functions/                        ← Cloud Functions (its own small Node project)
+│   └── src/index.ts                  ← recalculate spot stats + rating when an outing changes
+│
+├── firestore.rules                   ← who can read/write what
+├── firestore.indexes.json
+├── storage.rules
+├── firebase.json
+├── .env                              ← Firebase keys 
+├── app.json                          ← app name, permissions text
+└── package.json
+
+
+
+!!!!!  v ui mas template k je klican povsod ker tsx rabjo exportat shit  !!!!!
