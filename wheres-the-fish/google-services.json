@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "859288722947",
+    "project_id": "wheresthefish-c0f1b",
+    "storage_bucket": "wheresthefish-c0f1b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:859288722947:android:94a6d5670ba58637b83836",
+        "android_client_info": {
+          "package_name": "com.rvir.wheresthefish"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCrkpeKX-3l-clkXXS5S4JUjpih5n-lEAw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
