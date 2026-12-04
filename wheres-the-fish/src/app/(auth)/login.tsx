@@ -11,7 +11,7 @@ export default function Login() {
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   return (
-    <View style={{ padding: 16, width: "90%" }}>
+    <View style={{ padding: 16 }}>
       <TextField
         label="E-mail"
         value={email}
@@ -41,7 +41,7 @@ export default function Login() {
           title="Login"
           onPress={() => router.push("/")} />  
 
-      <Button style={{ alignSelf: "flex-end", marginRight: 50, marginTop: 15 }} 
+      <Button style={{ alignSelf: "flex-end" }} 
             title="Register"
             variant="ghost"
             onPress={() => router.push("/register")} />

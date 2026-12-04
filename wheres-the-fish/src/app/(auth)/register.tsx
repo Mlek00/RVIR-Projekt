@@ -46,8 +46,8 @@ export default function Register() {
       title="Register"
       onPress={() => router.push("/login")} />  
 
-      <Button style={{ alignSelf: "flex-end",marginRight: 50 }} 
-      title="Že imam račun"
+      <Button style={{ alignSelf: "flex-end"}} 
+      title="Allready have an account?"
       variant="ghost"
       onPress={() => router.push("/login")} />
     </View>
