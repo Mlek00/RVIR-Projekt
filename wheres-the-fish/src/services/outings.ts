@@ -5,6 +5,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  deleteDoc,
+  updateDoc,
   getFirestore,
   query,
   serverTimestamp,
@@ -101,4 +103,82 @@ export async function listMyOutings(): Promise<OutingWithId[]> {
     ...(document.data({ serverTimestamps: "estimate" }) as Outing),
     id: document.id,
   }));
+}
+export async function getMyOuting(id: string): Promise<OutingWithId | null> {
+  const uid = currentUid();
+  const snapshot = await getDoc(doc(getFirestore(), "outings", id));
+
+  if (!snapshot.exists()) return null;
+
+  const outing = snapshot.data({ serverTimestamps: "estimate" }) as Outing;
+  if (outing.ownerId !== uid) {
+    throw new Error("Ta ribolov ni tvoj.");
+  }
+
+  return { ...outing, id: snapshot.id };
+}
+
+export type OutingChanges = Partial<
+  Pick<
+    Outing,
+    | "dateTime"
+    | "fish"
+    | "terrainRating"
+    | "timeInWaterMin"
+    | "timeUnderwaterMin"
+    | "maxDepthM"
+    | "longestDiveSec"
+    | "avgDepthM"
+    | "bestFish"
+    | "notes"
+  >
+>;
+
+export async function updateOuting(
+  id: string,
+  changes: OutingChanges
+): Promise<void> {
+  const existing = await getMyOuting(id);
+  if (!existing) throw new Error("Ribolov ne obstaja.");
+
+  const fish = changes.fish ?? existing.fish;
+  const terrainRating = changes.terrainRating ?? existing.terrainRating;
+  const dateTime = changes.dateTime ?? existing.dateTime;
+
+  const species = await getDocs(collection(getFirestore(), "species"));
+  const knownIds = new Set(species.docs.map((item) => item.id));
+  const dentexIds = new Set(
+    species.docs
+      .filter((item) => item.data().isDentex === true)
+      .map((item) => item.id)
+  );
+
+  if (fish.some((item) => !knownIds.has(item.speciesId))) {
+    throw new Error("Ribolov vsebuje neznano vrsto ribe.");
+  }
+
+  const rating = calculateOutingRating(fish, terrainRating, dentexIds);
+  const totalCaught = fish.reduce(
+    (sum, item) => sum + item.caughtCount,
+    0
+  );
+
+  const definedChanges = Object.fromEntries(
+    Object.entries(changes).filter(([, value]) => value !== undefined)
+  );
+
+  await updateDoc(doc(getFirestore(), "outings", id), {
+    ...definedChanges,
+    season: seasonFromDate(dateTime.toDate()),
+    totalCaught,
+    rating,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteOuting(id: string): Promise<void> {
+  const existing = await getMyOuting(id);
+  if (!existing) throw new Error("Ribolov ne obstaja.");
+
+  await deleteDoc(doc(getFirestore(), "outings", id));
 }

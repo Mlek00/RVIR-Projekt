@@ -15,6 +15,8 @@ import {
   where,
 } from "@react-native-firebase/firestore";
 import type { Spot, SpotStats } from "@/types/firestore";
+import { calculateSpotStats } from "@/lib/rating";
+import { listMyOutings } from "@/services/outings";
 
 export type NewSpotInput = Pick<
   Spot,
@@ -23,7 +25,7 @@ export type NewSpotInput = Pick<
   region?: string;
 };
 
-export type SpotWithId = Spot & { id: string };
+export type SpotWithId = Spot & { id: string, stats: SpotStats };
 
 function currentUid(): string {
   const uid = getAuth().currentUser?.uid;
@@ -31,33 +33,7 @@ function currentUid(): string {
   return uid;
 }
 
-function emptySpotStats(): SpotStats {
-  const emptySeason = () => ({ rating: null, outingCount: 0 });
 
-  return {
-    outingCount: 0,
-    totalCaught: 0,
-    totalUnderwaterMin: 0,
-    totalInWaterMin: 0,
-    maxDepthM: null,
-    longestDiveSec: null,
-    avgDepthM: null,
-    avgTerrainRating: null,
-    hasDentex: false,
-    mostFrequentSpeciesId: null,
-    bestFishes: [],
-    speciesIds: [],
-    seasons: [],
-    rating: null,
-    ratingBySeason: {
-      spring: emptySeason(),
-      summer: emptySeason(),
-      autumn: emptySeason(),
-      winter: emptySeason(),
-    },
-    lastVisitedAt: null,
-  };
-}
 
 export async function createSpot(input: NewSpotInput): Promise<string> {
   const name = input.name.trim();
@@ -71,7 +47,6 @@ export async function createSpot(input: NewSpotInput): Promise<string> {
     region: input.region?.trim() ?? "",
     photos: [],
     visibility: "private",
-    stats: emptySpotStats(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -80,19 +55,43 @@ export async function createSpot(input: NewSpotInput): Promise<string> {
   return created.id;
 }
 
+async function loadStatsSource() {
+  const [outings, species] = await Promise.all([
+    listMyOutings(),
+    getDocs(collection(getFirestore(), "species")),
+  ]);
+
+  const dentexSpeciesIds = new Set(
+    species.docs
+      .filter((item) => item.data().isDentex === true)
+      .map((item) => item.id)
+  );
+
+  return { outings, dentexSpeciesIds };
+}
+
 export async function listMySpots(): Promise<SpotWithId[]> {
   const uid = currentUid();
-  const spotsQuery = query(
-    collection(getFirestore(), "spots"),
-    where("ownerId", "==", uid)
-  );
-  const result = await getDocs(spotsQuery);
+  const db = getFirestore();
 
-  return result.docs.map((document) => ({
-    ...(document.data({ serverTimestamps: "estimate" }) as Spot),
-    id: document.id,
-  }));
+  const [result, { outings, dentexSpeciesIds }] = await Promise.all([
+    getDocs(query(collection(db, "spots"), where("ownerId", "==", uid))),
+    loadStatsSource(),
+  ]);
+
+  return result.docs.map((document) => {
+    const spot = document.data({ serverTimestamps: "estimate" }) as Spot;
+    return {
+      ...spot,
+      id: document.id,
+      stats: calculateSpotStats(
+        outings.filter((outing) => outing.spotId === document.id),
+        dentexSpeciesIds
+      ),
+    };
+  });
 }
+
 export async function getMySpot(id: string): Promise<SpotWithId | null> {
   const uid = currentUid();
   const snapshot = await getDoc(doc(getFirestore(), "spots", id));
@@ -102,7 +101,15 @@ export async function getMySpot(id: string): Promise<SpotWithId | null> {
   const spot = snapshot.data({ serverTimestamps: "estimate" }) as Spot;
   if (spot.ownerId !== uid) throw new Error("To mesto ni tvoje.");
 
-  return { ...spot, id: snapshot.id };
+  const { outings, dentexSpeciesIds } = await loadStatsSource();
+  return {
+    ...spot,
+    id: snapshot.id,
+    stats: calculateSpotStats(
+      outings.filter((outing) => outing.spotId === id),
+      dentexSpeciesIds
+    ),
+  };
 }
 
 export type SpotChanges = Partial<
