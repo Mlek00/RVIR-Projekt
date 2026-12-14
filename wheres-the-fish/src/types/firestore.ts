@@ -21,7 +21,6 @@ export type Spot = {
   name: string;
   description: string;
   location: GeoPoint;
-  stats: SpotStats;
   region?: string;
   photos: Photo[];
   visibility: "private";
