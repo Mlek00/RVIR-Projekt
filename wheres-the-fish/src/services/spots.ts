@@ -14,9 +14,10 @@ import {
   serverTimestamp,
   where,
 } from "@react-native-firebase/firestore";
-import type { Spot, SpotStats } from "@/types/firestore";
+import type { Spot, SpotStats, Photo } from "@/types/firestore";
 import { calculateSpotStats } from "@/lib/rating";
 import { listMyOutings } from "@/services/outings";
+import { deleteStoredPhotos } from "@/services/storage";
 
 export type NewSpotInput = Pick<
   Spot,
@@ -153,6 +154,11 @@ export async function deleteSpot(id: string): Promise<void> {
   if (relatedOutings.length > 499) {
     throw new Error("Preveč ribolovov za brisanje v enem koraku.");
   }
+  const spotPhotos = (spot.data()?.photos ?? []) as Photo[];
+  const outingPhotoGroups = relatedOutings.map((outing) => ({
+    id: outing.id,
+    photos: (outing.data().photos ?? []) as Photo[],
+  }));
 
   const batch = writeBatch(db);
   for (const outing of relatedOutings) {
@@ -160,4 +166,16 @@ export async function deleteSpot(id: string): Promise<void> {
   }
   batch.delete(spotRef);
   await batch.commit();
+  const cleanup = await Promise.allSettled([
+  deleteStoredPhotos("spots", id, spotPhotos),
+  ...outingPhotoGroups.map((outing) =>
+    deleteStoredPhotos("outings", outing.id, outing.photos)
+  ),
+  ]);
+
+  if (cleanup.some((result) => result.status === "rejected")) {
+    throw new Error(
+      "Mesto in ribolovi so izbrisani, nekaj fotografij pa je ostalo v Storage."
+    );
+  }
 }
