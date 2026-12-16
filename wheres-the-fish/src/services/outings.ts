@@ -15,6 +15,7 @@ import {
 import { calculateOutingRating } from "@/lib/rating";
 import { seasonFromDate } from "@/lib/seasons";
 import type { Outing } from "@/types/firestore";
+import { deleteStoredPhotos } from "@/services/storage";
 
 export type NewOutingInput = Omit<
   Outing,
@@ -181,4 +182,13 @@ export async function deleteOuting(id: string): Promise<void> {
   if (!existing) throw new Error("Ribolov ne obstaja.");
 
   await deleteDoc(doc(getFirestore(), "outings", id));
+
+  try {
+    await deleteStoredPhotos("outings", id, existing.photos);
+  } catch (error) {
+    console.error("Čiščenje slik ribolova:", error);
+    throw new Error(
+      "Ribolov je izbrisan, nekaj fotografij pa je ostalo v Storage."
+    );
+  }
 }
