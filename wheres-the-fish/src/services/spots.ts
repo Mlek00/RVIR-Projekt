@@ -175,7 +175,7 @@ export async function deleteSpot(id: string): Promise<void> {
 
   if (cleanup.some((result) => result.status === "rejected")) {
     throw new Error(
-      "Mesto in ribolovi so izbrisani, nekaj fotografij pa je ostalo v Storage."
+      "Mesto in ribolovi so izbrisani, nekaj fotografij pa je ostalo v Firestore."
     );
   }
 }

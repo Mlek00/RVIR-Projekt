@@ -1,68 +1,89 @@
 import * as ImagePicker from "expo-image-picker";
 import { getAuth } from "@react-native-firebase/auth";
-import { deleteObject, getStorage, putFile, ref, getMetadata, writeToFile } from "@react-native-firebase/storage";
 import {
+  arrayRemove,
   arrayUnion,
+  collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getFirestore,
   serverTimestamp,
+  setDoc,
   updateDoc,
-  getDocFromServer,
-  arrayRemove
+  writeBatch,
 } from "@react-native-firebase/firestore";
 import type { Photo } from "@/types/firestore";
-import { FilePath } from "@react-native-firebase/app";
+
+type PhotoKind = "spots" | "outings";
+const MAX_BASE64_LENGTH = 450_000;
+
+function currentUid(): string {
+  const uid = getAuth().currentUser?.uid;
+  if (!uid) throw new Error("Za fotografije se moraš prijaviti.");
+  return uid;
+}
+
+function photoReference(path: string) {
+  if (!/^photoBlobs\/[A-Za-z0-9_-]+$/.test(path)) {
+    throw new Error("Pot fotografije ni veljavna.");
+  }
+  return doc(getFirestore(), path);
+}
 
 export async function pickPhotoFromLibrary(): Promise<ImagePicker.ImagePickerAsset | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     allowsEditing: false,
-    quality: 0.8,
+    quality: 0.2,
+    base64: true,
   });
 
   return result.canceled ? null : result.assets[0];
 }
+
 export async function uploadPhoto(
-  kind: "spots" | "outings",
+  kind: PhotoKind,
   recordId: string,
   asset: ImagePicker.ImagePickerAsset
 ): Promise<Photo> {
-  const uid = getAuth().currentUser?.uid;
-  if (!uid) throw new Error("Za nalaganje slike se moraš prijaviti.");
+  const uid = currentUid();
 
   if (!/^[A-Za-z0-9_-]+$/.test(recordId)) {
     throw new Error("ID zapisa ni veljaven.");
   }
 
-  const contentType = asset.mimeType;
-  if (!contentType?.startsWith("image/")) {
-    throw new Error("Vrsta slike ni prepoznana.");
+  const imageBase64 = asset.base64;
+  if (!imageBase64) {
+    throw new Error("Slike ni bilo mogoče pripraviti za shranjevanje.");
+  }
+  if (imageBase64.length > MAX_BASE64_LENGTH) {
+    throw new Error("Slika je prevelika. Izberi manjšo fotografijo.");
   }
 
-  if (asset.fileSize !== undefined && asset.fileSize > 10 * 1024 * 1024) {
-    throw new Error("Slika presega 10 MB.");
-  }
+  const blobRef = doc(collection(getFirestore(), "photoBlobs"));
+  await setDoc(blobRef, {
+    ownerId: uid,
+    kind,
+    recordId,
+    contentType: "image/jpeg",
+    imageBase64,
+  });
 
-  const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const path = `users/${uid}/${kind}/${recordId}/${fileName}`;
-  const storageRef = ref(getStorage(), path);
-
-  await putFile(storageRef, asset.uri, { contentType });
-  return { path };
+  return { path: blobRef.path };
 }
+
 export async function addPhotoToRecord(
-  kind: "spots" | "outings",
+  kind: PhotoKind,
   recordId: string,
   asset: ImagePicker.ImagePickerAsset
 ): Promise<Photo> {
-  const uid = getAuth().currentUser?.uid;
-  if (!uid) throw new Error("Za shranjevanje slike se moraš prijaviti.");
-
+  const uid = currentUid();
   const recordRef = doc(getFirestore(), kind, recordId);
-  const snapshot = await getDoc(recordRef);
+  const record = await getDocFromServer(recordRef);
 
-  if (!snapshot.exists() || snapshot.data()?.ownerId !== uid) {
+  if (!record.exists() || record.data()?.ownerId !== uid) {
     throw new Error("Mesto ali ribolov ne obstaja oziroma ni tvoj.");
   }
 
@@ -76,99 +97,108 @@ export async function addPhotoToRecord(
     return photo;
   } catch (error) {
     try {
-      await deleteObject(ref(getStorage(), photo.path));
+      await deleteDoc(photoReference(photo.path));
     } catch (cleanupError) {
-      console.error("Brisanje neuspešnega nalaganja:", cleanupError);
+      console.error("Čiščenje neuspešnega nalaganja:", cleanupError);
     }
     throw error;
   }
 }
+
 export async function getPhotoLocalUri(photo: Photo): Promise<string> {
-  const uid = getAuth().currentUser?.uid;
-  if (!uid || !photo.path.startsWith(`users/${uid}/`)) {
-    throw new Error("Do te slike nimaš dostopa.");
+  const uid = currentUid();
+  const snapshot = await getDoc(photoReference(photo.path));
+
+  if (!snapshot.exists()) {
+    throw new Error("Fotografija ne obstaja.");
   }
 
-  const storageRef = ref(getStorage(), photo.path);
-  const metadata = await getMetadata(storageRef);
+  const data = snapshot.data();
+  if (
+    data?.ownerId !== uid ||
+    data?.contentType !== "image/jpeg" ||
+    typeof data?.imageBase64 !== "string"
+  ) {
+    throw new Error("Do te fotografije nimaš dostopa.");
+  }
 
-  const extensions: Record<string, string> = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "image/heic": "heic",
-    "image/heif": "heif",
-    "image/avif": "avif",
-  };
-  const extension = extensions[metadata.contentType ?? ""] ?? "img";
-  const localPath = `${FilePath.CACHES_DIRECTORY}/${storageRef.name}.${extension}`;
-
-  await writeToFile(storageRef, localPath);
-  return localPath.startsWith("file://") ? localPath : `file://${localPath}`;
+  return `data:image/jpeg;base64,${data.imageBase64}`;
 }
+
 export async function removePhotoFromRecord(
-  kind: "spots" | "outings",
+  kind: PhotoKind,
   recordId: string,
   path: string
 ): Promise<void> {
-  const uid = getAuth().currentUser?.uid;
-  if (!uid) throw new Error("Za brisanje slike se moraš prijaviti.");
+  const uid = currentUid();
+  const db = getFirestore();
+  const recordRef = doc(db, kind, recordId);
+  const record = await getDocFromServer(recordRef);
 
-  const recordRef = doc(getFirestore(), kind, recordId);
-  const snapshot = await getDocFromServer(recordRef);
-
-  if (!snapshot.exists() || snapshot.data()?.ownerId !== uid) {
+  if (!record.exists() || record.data()?.ownerId !== uid) {
     throw new Error("Mesto ali ribolov ne obstaja oziroma ni tvoj.");
   }
 
-  const photo = (snapshot.data()?.photos as Photo[] | undefined)
+  const photo = (record.data()?.photos as Photo[] | undefined)
     ?.find((item) => item.path === path);
-
-  if (!photo || !path.startsWith(`users/${uid}/${kind}/${recordId}/`)) {
-    throw new Error("Slika ni povezana s tem zapisom.");
+  if (!photo) {
+    throw new Error("Fotografija ni povezana s tem zapisom.");
   }
 
-  try {
-    await deleteObject(ref(getStorage(), path));
-  } catch (error) {
-    if ((error as { code?: string }).code !== "storage/object-not-found") {
-      throw error;
-    }
+  const blobRef = photoReference(path);
+  const blob = await getDocFromServer(blobRef);
+  if (
+    blob.exists() &&
+    (blob.data()?.ownerId !== uid ||
+      blob.data()?.kind !== kind ||
+      blob.data()?.recordId !== recordId)
+  ) {
+    throw new Error("Fotografija pripada drugemu zapisu.");
   }
 
-  await updateDoc(recordRef, {
+  const batch = writeBatch(db);
+  batch.update(recordRef, {
     photos: arrayRemove(photo),
     updatedAt: serverTimestamp(),
   });
+  if (blob.exists()) batch.delete(blobRef);
+  await batch.commit();
 }
+
 export async function deleteStoredPhotos(
-  kind: "spots" | "outings",
+  kind: PhotoKind,
   recordId: string,
   photos: Photo[]
 ): Promise<void> {
-  const uid = getAuth().currentUser?.uid;
-  if (!uid) throw new Error("Za brisanje slik se moraš prijaviti.");
-
-  const prefix = `users/${uid}/${kind}/${recordId}/`;
+  const uid = currentUid();
   let failed = 0;
 
   for (const photo of photos) {
-    if (!photo.path.startsWith(prefix)) {
-      failed++;
-      continue;
-    }
+    // Stare poti so bile samo v lokalnem Storage emulatorju.
+    if (photo.path.startsWith("users/")) continue;
 
     try {
-      await deleteObject(ref(getStorage(), photo.path));
-    } catch (error) {
-      if ((error as { code?: string }).code !== "storage/object-not-found") {
-        console.error("Brisanje slike iz Storage:", error);
+      const blobRef = photoReference(photo.path);
+      const blob = await getDocFromServer(blobRef);
+      if (!blob.exists()) continue;
+
+      if (
+        blob.data()?.ownerId !== uid ||
+        blob.data()?.kind !== kind ||
+        blob.data()?.recordId !== recordId
+      ) {
         failed++;
+        continue;
       }
+
+      await deleteDoc(blobRef);
+    } catch (error) {
+      console.error("Brisanje fotografije iz Firestore:", error);
+      failed++;
     }
   }
 
   if (failed > 0) {
-    throw new Error(`${failed} fotografij ni bilo mogoče izbrisati iz Storage.`);
+    throw new Error(`${failed} fotografij ni bilo mogoče izbrisati.`);
   }
 }

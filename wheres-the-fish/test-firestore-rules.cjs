@@ -4,7 +4,7 @@ const {
   assertSucceeds,
   assertFails,
 } = require("@firebase/rules-unit-testing");
-const { doc, setDoc, getDoc } = require("firebase/firestore");
+const { doc, setDoc, getDoc, deleteDoc } = require("firebase/firestore");
 
 async function main() {
   const env = await initializeTestEnvironment({
@@ -73,8 +73,47 @@ async function main() {
         isDentex: false,
       })
     );
+    const photoData = {
+      ownerId: "rules-test-a",
+      kind: "spots",
+      recordId: spotId,
+      contentType: "image/jpeg",
+      imageBase64: "dGVzdA==",
+    };
+    const photoRef = doc(a, "photoBlobs", `rules-photo-${id}`);
 
-    console.log("Vseh 12 preverjanj pravil je uspelo.");
+    await assertSucceeds(setDoc(photoRef, photoData));
+    await assertSucceeds(getDoc(photoRef));
+    await assertFails(getDoc(doc(b, "photoBlobs", photoRef.id)));
+    await assertFails(getDoc(doc(guest, "photoBlobs", photoRef.id)));
+
+    await assertFails(
+      setDoc(doc(b, "photoBlobs", `rules-forged-photo-${id}`), {
+        ...photoData,
+        ownerId: "rules-test-b",
+      })
+    );
+    await assertFails(
+      setDoc(doc(a, "photoBlobs", `rules-missing-parent-${id}`), {
+        ...photoData,
+        recordId: `missing-${id}`,
+      })
+    );
+    await assertFails(
+      setDoc(doc(a, "photoBlobs", `rules-large-photo-${id}`), {
+        ...photoData,
+        imageBase64: "x".repeat(450001),
+      })
+    );
+    await assertFails(setDoc(photoRef, { ...photoData, imageBase64: "other" }));
+    await assertSucceeds(deleteDoc(photoRef));
+
+    const outingPhotoRef = doc(a, "photoBlobs", `rules-outing-photo-${id}`);
+    await assertSucceeds(
+      setDoc(outingPhotoRef, { ...photoData, kind: "outings", recordId: outingId })
+    );
+    await assertSucceeds(deleteDoc(outingPhotoRef));
+    console.log("Vseh 23 preverjanj pravil je uspelo.");
   } finally {
     await env.cleanup();
   }

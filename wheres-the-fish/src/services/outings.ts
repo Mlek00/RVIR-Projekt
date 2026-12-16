@@ -188,7 +188,7 @@ export async function deleteOuting(id: string): Promise<void> {
   } catch (error) {
     console.error("Čiščenje slik ribolova:", error);
     throw new Error(
-      "Ribolov je izbrisan, nekaj fotografij pa je ostalo v Storage."
+      "Ribolov je izbrisan, nekaj fotografij pa je ostalo v Firestore."
     );
   }
 }
