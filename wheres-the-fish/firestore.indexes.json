@@ -1,4 +1,10 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "photoBlobs",
+      "fieldPath": "imageBase64",
+      "indexes": []
+    }
+  ]
 }
