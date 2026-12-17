@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Timestamp } from "@react-native-firebase/firestore";
 import OutingForm from "@/components/outings/OutingForm";
 import { getMyOuting, updateOuting, type OutingWithId } from "@/services/outings";
-import { addPhotoToRecord } from "@/services/storage";
 
 export default function EditOuting() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,10 +17,8 @@ export default function EditOuting() {
   return (
     <OutingForm
       initial={{ ...outing, dateTime: outing.dateTime.toDate() }}
-      onSubmit={async ({ spotId, ...values }, photos) => {
-        // mesta pri urejanju ne menjamo (updateOuting ga ne sprejme)
+      onSubmit={async (values) => {
         await updateOuting(id, { ...values, dateTime: Timestamp.fromDate(values.dateTime) });
-        for (const photo of photos) await addPhotoToRecord("outings", id, photo).catch(console.error);
         router.back();
       }}
     />

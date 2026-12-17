@@ -1,5 +1,62 @@
-import Template from "@/components/ui/template";
+import { useCallback, useState } from "react";
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Button from "@/components/ui/button";
+import SpotPhotoPlaceholder from "@/components/spots/SpotPhotoPlaceholder";
+import { formatDate } from "@/lib/format";
+import { listMyOutings, type OutingWithId } from "@/services/outings";
+import { getMySpot, type SpotWithId } from "@/services/spots";
+import { useTheme } from "@/theme/useTheme";
 
-export default function SpotIndex() {
-  return <Template name="Spot Index" />;
+export default function SpotDetail() {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [spot, setSpot] = useState<SpotWithId | null>(null);
+  const [outings, setOutings] = useState<OutingWithId[]>([]);
+
+  // Osveži ob vsakem prihodu na zaslon
+  useFocusEffect(
+    useCallback(() => {
+      getMySpot(id).then(setSpot).catch(console.error);
+      listMyOutings()
+        .then((all) => setOutings(all.filter((o) => o.spotId === id)))
+        .catch(console.error);
+    }, [id])
+  );
+
+  if (!spot) return null;
+
+  return (
+    <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}>
+      <SpotPhotoPlaceholder style={styles.photo} />
+      <Text style={[styles.title, { color: c.text }]}>{spot.name}</Text>
+      <Text style={{ color: c.textMuted }}>{spot.description}</Text>
+
+      <Text style={[styles.section, { color: c.text }]}>Ribolovi ({outings.length})</Text>
+      {outings.map((o) => (
+        <Text
+          key={o.id}
+          style={{ color: c.text, paddingVertical: 6 }}
+          onPress={() => router.push({ pathname: "/outing/[id]/edit", params: { id: o.id } })}
+        >
+          {formatDate(o.dateTime.toDate())} · ujetih: {o.totalCaught}
+        </Text>
+      ))}
+
+      <Button
+        title="Nov ribolov"
+        onPress={() => router.push({ pathname: "/outing/new", params: { spotId: id } })}
+      />
+      <Button title="Nazaj" variant="secondary" onPress={() => router.back()} />
+    </ScrollView>
+  );
 }
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 8 },
+  photo: { width: "100%", aspectRatio: 16 / 9 },
+  title: { fontSize: 24, fontWeight: "700" },
+  section: { fontSize: 18, fontWeight: "700", marginTop: 16 },
+});

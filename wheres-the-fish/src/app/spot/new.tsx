@@ -1,32 +1,63 @@
-import { useEffect, useState } from "react";
-import { FlatList, Text, View } from "react-native";
+import { useState } from "react";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
+import { GeoPoint } from "@react-native-firebase/firestore";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Button from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
-import { listMyOutings, type OutingWithId } from "@/services/outings";
+import TextField from "@/components/ui/textField";
+import { createSpot } from "@/services/spots";
 import { useTheme } from "@/theme/useTheme";
 
 export default function NewSpot() {
   const c = useTheme();
-  const [outings, setOutings] = useState<OutingWithId[]>([]);
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    listMyOutings().then(setOutings).catch(console.error);
-  }, []);
+  async function handleSave() {
+    setError("");
+    setSaving(true);
+    try {
+      const id = await createSpot({
+        name,
+        description,
+        // Izbira lokacije še ni narehena
+        location: new GeoPoint(0, 0),
+      });
+      router.replace({ pathname: "/spot/[id]", params: { id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Shranjevanje ni uspelo.");
+      setSaving(false);
+    }
+  }
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 8 }}>
-      <FlatList
-        data={outings}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <Text style={{ color: c.text, padding: 8 }}>
-            {formatDate(item.dateTime.toDate())} · ujetih: {item.totalCaught}
-          </Text>
-        )}
+    <ScrollView
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={[styles.title, { color: c.text }]}>Novo mesto</Text>
+
+      <TextField label="Ime" value={name} onChangeText={setName} placeholder="npr. Rt Kamenjak" />
+      <TextField
+        label="Opis"
+        value={description}
+        onChangeText={setDescription}
+        placeholder="Teren, dostop, posebnosti …"
+        multiline
+        error={error}
       />
-      <Button title="Nov ribolov" onPress={() => router.push("/outing/new")} />
-      <Button title="Nazaj" variant="secondary" onPress={() => router.back()} />
-    </View>
+
+      <Button title="Shrani mesto" onPress={handleSave} loading={saving} style={styles.button} />
+      <Button title="Prekliči" variant="secondary" onPress={() => router.back()} style={styles.button} />
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 4 },
+  title: { fontSize: 24, fontWeight: "700", marginBottom: 16, width: "90%", alignSelf: "center" },
+  button: { width: "90%", alignSelf: "center", marginTop: 8 },
+});
