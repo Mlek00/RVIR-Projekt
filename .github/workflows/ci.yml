@@ -1,0 +1,48 @@
+name: Testiranje in gradnja
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wheres-the-fish
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: wheres-the-fish/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Namesti odvisnosti
+        run: npm ci
+
+      - name: Statična analiza TypeScript
+        run: npx tsc --noEmit --incremental false
+
+      - name: Testi pravil Firestore
+        run: npx --yes firebase-tools@15.40.0 emulators:exec --only firestore --project wheresthefish-c0f1b "node test-firestore-rules.cjs"
+
+      - name: Pripravi EAS
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Zgradi Android preview aplikacijo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: eas build --platform android --profile preview --non-interactive
