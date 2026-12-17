@@ -13,11 +13,17 @@ export default function Register() {
 
   return (
     <View style={{ padding: 16 }}>
+      
+      <View style={{ alignSelf: "center", height: "35%" }}>{/*zato da ni vse cist na vrh*/}
+        {/*kle bo image*/}
+      </View>
+
       <TextField
         label="Username"
         value={username}
         onChangeText={setUsername}
         placeholder="Uporabniško ime"
+        returnKeyType="next"
       />
     
       <TextField

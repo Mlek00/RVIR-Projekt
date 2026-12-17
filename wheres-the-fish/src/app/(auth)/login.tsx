@@ -12,6 +12,8 @@ export default function Login() {
 
   return (
     <View style={{ padding: 16 }}>
+      <View style={{ alignSelf: "center", height: "40%" }}>
+      </View>
       <TextField
         label="E-mail"
         value={email}

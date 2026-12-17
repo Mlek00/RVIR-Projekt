@@ -1,9 +1,10 @@
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { useTheme } from "@/theme/useTheme";
 
 export default function TabsLayout() {
   const c = useTheme();
   return (
+    
     <Tabs
       screenOptions={{
         headerShown: false,
