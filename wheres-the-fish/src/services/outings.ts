@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   deleteDoc,
+  deleteField,
   updateDoc,
   getFirestore,
   query,
@@ -16,6 +17,15 @@ import { calculateOutingRating } from "@/lib/rating";
 import { seasonFromDate } from "@/lib/seasons";
 import type { Outing } from "@/types/firestore";
 import { deleteStoredPhotos } from "@/services/storage";
+import { listSpecies } from "@/services/species";
+
+async function loadSpeciesIds() {
+  const species = await listSpecies();
+  return {
+    knownIds: new Set(species.map((item) => item.id)),
+    dentexIds: new Set(species.filter((item) => item.isDentex === true).map((item) => item.id)),
+  };
+}
 
 export type NewOutingInput = Omit<
   Outing,
@@ -47,13 +57,7 @@ export async function createOuting(input: NewOutingInput): Promise<string> {
     throw new Error("Izbrano mesto ne obstaja ali ni tvoje.");
   }
 
-  const species = await getDocs(collection(db, "species"));
-  const knownIds = new Set(species.docs.map((item) => item.id));
-  const dentexIds = new Set(
-    species.docs
-      .filter((item) => item.data().isDentex === true)
-      .map((item) => item.id)
-  );
+  const { knownIds, dentexIds } = await loadSpeciesIds();
 
   if (input.fish.some((item) => !knownIds.has(item.speciesId))) {
     throw new Error("Ribolov vsebuje neznano vrsto ribe.");
@@ -146,13 +150,7 @@ export async function updateOuting(
   const terrainRating = changes.terrainRating ?? existing.terrainRating;
   const dateTime = changes.dateTime ?? existing.dateTime;
 
-  const species = await getDocs(collection(getFirestore(), "species"));
-  const knownIds = new Set(species.docs.map((item) => item.id));
-  const dentexIds = new Set(
-    species.docs
-      .filter((item) => item.data().isDentex === true)
-      .map((item) => item.id)
-  );
+  const { knownIds, dentexIds } = await loadSpeciesIds();
 
   if (fish.some((item) => !knownIds.has(item.speciesId))) {
     throw new Error("Ribolov vsebuje neznano vrsto ribe.");
@@ -164,12 +162,16 @@ export async function updateOuting(
     0
   );
 
-  const definedChanges = Object.fromEntries(
-    Object.entries(changes).filter(([, value]) => value !== undefined)
+  // Polje, ki je podano kot undefined (npr. izbrisana globina), se iz dokumenta odstrani.
+  const changesWithDeletes = Object.fromEntries(
+    Object.entries(changes).map(([key, value]) => [
+      key,
+      value === undefined ? deleteField() : value,
+    ])
   );
 
   await updateDoc(doc(getFirestore(), "outings", id), {
-    ...definedChanges,
+    ...changesWithDeletes,
     season: seasonFromDate(dateTime.toDate()),
     totalCaught,
     rating,
