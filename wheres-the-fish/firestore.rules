@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(data) {
+      return signedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function ownsSpot(spotId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/spots/$(spotId))
+             .data.ownerId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow get, create, update: if signedIn()
+                                  && request.auth.uid == uid;
+    }
+
+    match /spots/{spotId} {
+      allow read, delete: if isOwner(resource.data);
+
+      allow create: if isOwner(request.resource.data)
+                    && request.resource.data.visibility == "private";
+
+      allow update: if isOwner(resource.data)
+                    && isOwner(request.resource.data)
+                    && request.resource.data.visibility == "private";
+    }
+
+    match /outings/{outingId} {
+      allow read, delete: if isOwner(resource.data);
+
+      allow create: if isOwner(request.resource.data)
+                    && ownsSpot(request.resource.data.spotId);
+
+      allow update: if isOwner(resource.data)
+                    && isOwner(request.resource.data)
+                    && ownsSpot(request.resource.data.spotId);
+    }
+
+    match /species/{speciesId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /photoBlobs/{photoId} {
+    allow get, delete: if isOwner(resource.data);
+    allow list, update: if false;
+
+    allow create: if isOwner(request.resource.data)
+      && request.resource.data.keys().hasAll(
+        ["ownerId", "kind", "recordId", "contentType", "imageBase64"])
+      && request.resource.data.keys().hasOnly(
+        ["ownerId", "kind", "recordId", "contentType", "imageBase64"])
+      && request.resource.data.recordId is string
+      && request.resource.data.recordId.size() > 0
+      && request.resource.data.contentType == "image/jpeg"
+      && request.resource.data.imageBase64 is string
+      && request.resource.data.imageBase64.size() > 0
+      && request.resource.data.imageBase64.size() <= 450000
+      && (
+        (request.resource.data.kind == "spots"
+          && ownsSpot(request.resource.data.recordId))
+        ||
+        (request.resource.data.kind == "outings"
+          && get(/databases/$(database)/documents/outings/$(request.resource.data.recordId))
+            .data.ownerId == request.auth.uid)
+      );
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
