@@ -36,7 +36,7 @@ export default function MyOutings() {
           style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}
           onPress={() => router.push({ pathname: "/outing/[id]/edit", params: { id: item.id } })}
         >
-          <SpotPhotoPlaceholder style={styles.photo} />
+          <SpotPhotoPlaceholder photo={item.photos?.[0]} style={styles.photo} />
           <View>
             <Text style={[styles.name, { color: c.text }]}>{spotNames[item.spotId] ?? ""}</Text>
             <Text style={{ color: c.textMuted }}>

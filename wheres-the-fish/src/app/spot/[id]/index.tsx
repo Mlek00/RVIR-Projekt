@@ -2,11 +2,13 @@ import { useCallback, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { ImagePickerAsset } from "expo-image-picker";
 import Button from "@/components/ui/button";
-import SpotPhotoPlaceholder from "@/components/spots/SpotPhotoPlaceholder";
+import ImagePicker from "@/components/ui/imagePicker";
 import { formatDate } from "@/lib/format";
 import { listMyOutings, type OutingWithId } from "@/services/outings";
 import { deleteSpot, getMySpot, type SpotWithId } from "@/services/spots";
+import { replaceRecordPhoto } from "@/services/storage";
 import { useTheme } from "@/theme/useTheme";
 
 export default function SpotDetail() {
@@ -26,7 +28,13 @@ export default function SpotDetail() {
     }, [id])
   );
 
-  
+  function handlePhoto(asset: ImagePickerAsset) {
+    if (!spot) return;
+    replaceRecordPhoto("spots", id, asset, spot.photos?.[0])
+      .then((photo) => setSpot({ ...spot, photos: [photo] }))
+      .catch(console.error);
+  }
+
   function handleDelete() {
     Alert.alert("Izbriši mesto?", "Izbrisani bodo tudi vsi ribolovi na tem mestu.", [
       { text: "Prekliči", style: "cancel" },
@@ -45,7 +53,7 @@ export default function SpotDetail() {
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}>
-      <SpotPhotoPlaceholder style={styles.photo} />
+      <ImagePicker photo={spot.photos?.[0]} onPick={handlePhoto} />
       <Text style={[styles.title, { color: c.text }]}>{spot.name}</Text>
       <Text style={{ color: c.textMuted }}>{spot.description}</Text>
 
@@ -72,7 +80,6 @@ export default function SpotDetail() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 8 },
-  photo: { width: "100%", aspectRatio: 16 / 9 },
   title: { fontSize: 24, fontWeight: "700" },
   section: { fontSize: 18, fontWeight: "700", marginTop: 16 },
 });

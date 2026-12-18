@@ -3,9 +3,12 @@ import { ScrollView, StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import { GeoPoint } from "@react-native-firebase/firestore";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { ImagePickerAsset } from "expo-image-picker";
+import ImagePicker from "@/components/ui/imagePicker";
 import Button from "@/components/ui/button";
 import TextField from "@/components/ui/textField";
 import { createSpot } from "@/services/spots";
+import { addPhotoToRecord } from "@/services/storage";
 import { useTheme } from "@/theme/useTheme";
 
 export default function NewSpot() {
@@ -13,6 +16,7 @@ export default function NewSpot() {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [photo, setPhoto] = useState<ImagePickerAsset | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,6 +30,9 @@ export default function NewSpot() {
         // Izbira lokacije še ni narehena
         location: new GeoPoint(0, 0),
       });
+      if (photo) {
+        await addPhotoToRecord("spots", id, photo).catch(console.error);
+      }
       router.replace({ pathname: "/spot/[id]", params: { id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Shranjevanje ni uspelo.");
@@ -39,6 +46,8 @@ export default function NewSpot() {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={[styles.title, { color: c.text }]}>Novo mesto</Text>
+
+      <ImagePicker asset={photo} onPick={setPhoto} />
 
       <TextField label="Ime" value={name} onChangeText={setName} placeholder="npr. Rt Kamenjak" />
       <TextField

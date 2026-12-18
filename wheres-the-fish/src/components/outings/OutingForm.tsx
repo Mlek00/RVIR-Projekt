@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { ImagePickerAsset } from "expo-image-picker";
 import Button from "@/components/ui/button";
 import Chip from "@/components/ui/chip";
+import ImagePicker from "@/components/ui/imagePicker";
 import Stepper from "@/components/ui/stepper";
 import TextField from "@/components/ui/textField";
 import { formatDate, formatTime, parseDateTime, parseNumber } from "@/lib/format";
@@ -15,10 +17,13 @@ export type OutingFormValues = Pick<
   Outing,
   | "fish" | "terrainRating" | "bestFish" | "notes"
   | "timeInWaterMin" | "timeUnderwaterMin" | "maxDepthM" | "longestDiveSec" | "avgDepthM"
-> & { dateTime: Date };
+> & {
+  dateTime: Date;
+  newPhoto?: ImagePickerAsset | null;
+};
 
 type Props = {
-  initial?: Partial<OutingFormValues>;
+  initial?: Partial<OutingFormValues> & { photos?: Outing["photos"] };
   onSubmit: (values: OutingFormValues) => Promise<void>;
 };
 
@@ -45,6 +50,7 @@ export default function OutingForm({ initial = {}, onSubmit }: Props) {
   );
   const [bestFish, setBestFish] = useState(initial.bestFish ?? "");
   const [notes, setNotes] = useState(initial.notes ?? "");
+  const [newPhoto, setNewPhoto] = useState<ImagePickerAsset | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -63,7 +69,7 @@ export default function OutingForm({ initial = {}, onSubmit }: Props) {
     if (!dateTime) return setError("Datum mora biti DD.MM.LLLL, ura HH:MM.");
     if (Object.values(diveValues).some(Number.isNaN)) return setError("Podatki o potopih morajo biti števila.");
 
-    await onSubmit({ dateTime, fish, terrainRating: terrain, bestFish, notes, ...diveValues }).catch((e) =>
+    await onSubmit({ dateTime, fish, terrainRating: terrain, bestFish, notes, newPhoto, ...diveValues }).catch((e) =>
       setError(e instanceof Error ? e.message : "Shranjevanje ni uspelo.")
     );
   }
@@ -100,6 +106,8 @@ export default function OutingForm({ initial = {}, onSubmit }: Props) {
           keyboardType="decimal-pad"
         />
       ))}
+      <ImagePicker photo={initial.photos?.[0]} asset={newPhoto} onPick={setNewPhoto} />
+
       <TextField label="Najboljša riba" value={bestFish} onChangeText={setBestFish} />
       <TextField label="Opombe" value={notes} onChangeText={setNotes} multiline error={error} />
 

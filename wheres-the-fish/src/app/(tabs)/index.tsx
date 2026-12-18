@@ -34,7 +34,7 @@ export default function Index() {
             style={styles.card}
             onPress={() => router.push({ pathname: "/spot/[id]", params: { id: item.id } })}
           >
-            <SpotPhotoPlaceholder />
+            <SpotPhotoPlaceholder photo={item.photos?.[0]} />
             <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
               {item.name}
             </Text>

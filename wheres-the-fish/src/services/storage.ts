@@ -105,6 +105,24 @@ export async function addPhotoToRecord(
   }
 }
 
+// Doda novo sliko in odstrani prejšnjo, da ima zapis eno naslovno sliko.
+export async function replaceRecordPhoto(
+  kind: PhotoKind,
+  recordId: string,
+  asset: ImagePicker.ImagePickerAsset,
+  previous?: Photo | null
+): Promise<Photo> {
+  const photo = await addPhotoToRecord(kind, recordId, asset);
+  if (previous) {
+    try {
+      await removePhotoFromRecord(kind, recordId, previous.path);
+    } catch (error) {
+      console.error("Odstranjevanje stare fotografije:", error);
+    }
+  }
+  return photo;
+}
+
 export async function getPhotoLocalUri(photo: Photo): Promise<string> {
   const uid = currentUid();
   const snapshot = await getDoc(photoReference(photo.path));
