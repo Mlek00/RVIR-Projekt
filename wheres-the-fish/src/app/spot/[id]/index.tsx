@@ -1,12 +1,12 @@
 import { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Button from "@/components/ui/button";
 import SpotPhotoPlaceholder from "@/components/spots/SpotPhotoPlaceholder";
 import { formatDate } from "@/lib/format";
 import { listMyOutings, type OutingWithId } from "@/services/outings";
-import { getMySpot, type SpotWithId } from "@/services/spots";
+import { deleteSpot, getMySpot, type SpotWithId } from "@/services/spots";
 import { useTheme } from "@/theme/useTheme";
 
 export default function SpotDetail() {
@@ -25,6 +25,21 @@ export default function SpotDetail() {
         .catch(console.error);
     }, [id])
   );
+
+  
+  function handleDelete() {
+    Alert.alert("Izbriši mesto?", "Izbrisani bodo tudi vsi ribolovi na tem mestu.", [
+      { text: "Prekliči", style: "cancel" },
+      {
+        text: "Izbriši",
+        style: "destructive",
+        onPress: () =>
+          deleteSpot(id)
+            .then(() => router.back())
+            .catch((e) => Alert.alert("Brisanje ni uspelo", e instanceof Error ? e.message : "")),
+      },
+    ]);
+  }
 
   if (!spot) return null;
 
@@ -50,6 +65,7 @@ export default function SpotDetail() {
         onPress={() => router.push({ pathname: "/outing/new", params: { spotId: id } })}
       />
       <Button title="Nazaj" variant="secondary" onPress={() => router.back()} />
+      <Button title="Izbriši mesto" variant="danger" onPress={handleDelete} />
     </ScrollView>
   );
 }
